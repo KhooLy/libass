@@ -377,7 +377,8 @@ static void free_font_info(ASS_FontProviderMetaData *meta)
  * \param meta basic metadata of the font
  * \param path path to the font file, or NULL
  * \param index face index inside the file (-1 to look up by PostScript name)
- * \param data private data for the font
+ * \param data private data for the font; ownership is taken regardless
+ *             of the result (released via destroy_font on failure)
  * \return success
  */
 bool
@@ -1001,7 +1002,6 @@ static void process_fontdata(ASS_FontProvider *priv, int idx)
         if (!ass_font_provider_add_font(priv, &info, NULL, face_index, ft)) {
             ass_msg(library, MSGL_WARN, "Failed to add embedded font '%s'",
                     name);
-            free(ft);
         }
 
         free_font_info(&info);
