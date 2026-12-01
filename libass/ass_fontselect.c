@@ -1023,8 +1023,9 @@ ass_embedded_fonts_add_provider(ASS_FontSelector *selector, size_t *num_emfonts)
 
     ASS_Library *lib = selector->library;
 
-    if (lib->fonts_dir && lib->fonts_dir[0]) {
+    if (lib->fonts_dir && lib->fonts_dir[0] && !lib->fonts_dir_loaded) {
         load_fonts_from_dir(lib, lib->fonts_dir);
+        lib->fonts_dir_loaded = 1;
     }
 
     for (size_t i = 0; i < lib->num_fontdata; i++)

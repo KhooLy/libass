@@ -69,6 +69,7 @@ void ass_set_fonts_dir(ASS_Library *priv, const char *fonts_dir)
     free(priv->fonts_dir);
 
     priv->fonts_dir = fonts_dir ? strdup(fonts_dir) : 0;
+    priv->fonts_dir_loaded = 0;
 }
 
 void ass_set_extract_fonts(ASS_Library *priv, int extract)
@@ -139,6 +140,7 @@ void ass_clear_fonts(ASS_Library *priv)
     free(priv->fontdata);
     priv->fontdata = NULL;
     priv->num_fontdata = 0;
+    priv->fonts_dir_loaded = 0;
 }
 
 /*

@@ -31,6 +31,7 @@ typedef struct {
 
 struct ass_library {
     char *fonts_dir;
+    int fonts_dir_loaded;
     int extract_fonts;
     char **style_overrides;
 
