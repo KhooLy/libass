@@ -3223,6 +3223,15 @@ static int fit_rect(Rect *s, Rect *fixed, int *cnt, int dir)
     return shift;
 }
 
+static bool shared_screen(ASS_Event *event, ASS_Event *other, long long now)
+{
+    return other != event && other->Layer == event->Layer &&
+           other->Start <= now && other->Start + other->Duration > event->Start &&
+           !ass_event_is_positioned(other->Text);
+}
+
+static bool collision_history(ASS_Renderer *priv, ASS_Event *event);
+
 static void
 fix_collisions(ASS_Renderer *render_priv, EventImages *imgs, int cnt)
 {
@@ -3240,7 +3249,9 @@ fix_collisions(ASS_Renderer *render_priv, EventImages *imgs, int cnt)
         // zero-area events are therefore effectively fixed as well
         if (!imgs[i].detect_collisions || !imgs[i].height  || !imgs[i].width)
             continue;
-        render_priv->history_dependent = true;
+        if (!render_priv->history_dependent)
+            render_priv->history_dependent =
+                collision_history(render_priv, imgs[i].event);
         priv = get_render_priv(render_priv, imgs[i].event);
         if (priv && priv->height > 0) { // it's a fixed event
             Rect s;
@@ -3484,6 +3495,40 @@ fail:
 static bool event_active(const ASS_Event *event, long long now)
 {
     return event->Start <= now && now < event->Start + event->Duration;
+}
+
+static bool collision_history(ASS_Renderer *priv, ASS_Event *event)
+{
+    ASS_Track *track = priv->track;
+    long long now = priv->time;
+
+    if (!priv->stateless)
+        return true;
+
+    if (!priv->ev_index.valid || priv->ev_index.track != track ||
+        priv->ev_index.events != track->events ||
+        priv->ev_index.n_events != track->n_events ||
+        priv->ev_index.gen != track->parser_priv->events_gen) {
+        for (int i = 0; i < track->n_events; i++)
+            if (shared_screen(event, track->events + i, now))
+                return true;
+        return false;
+    }
+
+    for (int i = 0; i < priv->ev_index.n_long; i++)
+        if (shared_screen(event, track->events + priv->ev_index.long_items[i], now))
+            return true;
+
+    long long first = FFMAX(event->Start - priv->ev_index.t0, 0) / EV_BUCKET_MS;
+    long long last = FFMAX(now - priv->ev_index.t0, 0) / EV_BUCKET_MS;
+    last = FFMIN(last, priv->ev_index.n_buckets - 1LL);
+    for (long long b = first; b <= last; b++) {
+        for (int k = priv->ev_index.bucket_start[b];
+             k < priv->ev_index.bucket_start[b + 1]; k++)
+            if (shared_screen(event, track->events + priv->ev_index.items[k], now))
+                return true;
+    }
+    return false;
 }
 
 static int render_events_at(ASS_Renderer *priv, ASS_Track *track, long long now)

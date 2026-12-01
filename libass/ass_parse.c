@@ -1187,3 +1187,35 @@ int ass_event_has_hard_overrides(char *str)
     }
     return 0;
 }
+
+static bool positioning_tag(char *p)
+{
+    bool move = mystrcmp(&p, "move");
+    if (!move && !mystrcmp(&p, "pos") && !mystrcmp(&p, "org"))
+        return false;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (*p++ != '(')
+        return false;
+    int args = 1;
+    for (; *p && *p != ')' && *p != '}' && *p != '\\'; p++)
+        args += *p == ',';
+    return move ? args == 4 || args == 6 : args == 2;
+}
+
+bool ass_event_is_positioned(char *str)
+{
+    while (*str) {
+        if (str[0] == '\\' && (str[1] == '{' || str[1] == '}')) {
+            str += 2;
+        } else if (str[0] == '{' && strchr(str, '}')) {
+            for (str++; *str != '}'; str++) {
+                if (*str == '\\' && positioning_tag(str + 1))
+                    return true;
+            }
+        } else {
+            str++;
+        }
+    }
+    return false;
+}
